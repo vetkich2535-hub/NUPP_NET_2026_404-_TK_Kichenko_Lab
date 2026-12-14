@@ -11,8 +11,6 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ComputerClub.Tests", "Compu
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ComputerClub.Infrastructure", "ComputerClub.Infrastructure\ComputerClub.Infrastructure.csproj", "{155EEA23-BA6B-4970-BB5E-8662D0948BEB}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ComputerClub.Nosql", "ComputerClub.Nosql\ComputerClub.Nosql.csproj", "{2A14FE97-A3F6-49AD-82E3-81F834D67426}"
-EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -38,9 +36,5 @@ Global
 		{155EEA23-BA6B-4970-BB5E-8662D0948BEB}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{155EEA23-BA6B-4970-BB5E-8662D0948BEB}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{155EEA23-BA6B-4970-BB5E-8662D0948BEB}.Release|Any CPU.Build.0 = Release|Any CPU
-		{2A14FE97-A3F6-49AD-82E3-81F834D67426}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
-		{2A14FE97-A3F6-49AD-82E3-81F834D67426}.Debug|Any CPU.Build.0 = Debug|Any CPU
-		{2A14FE97-A3F6-49AD-82E3-81F834D67426}.Release|Any CPU.ActiveCfg = Release|Any CPU
-		{2A14FE97-A3F6-49AD-82E3-81F834D67426}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal
