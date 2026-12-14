@@ -1,0 +1,39 @@
+erDiagram
+    Devices ||--o| GamingPcs : "TPT (Id)"
+    Devices ||--o| GamingConsoles : "TPT (Id)"
+    Clients ||--o| ClientProfiles : "1:1"
+    Clients ||--o{ Sessions : "1:N"
+    Devices ||--o{ Sessions : "1:N"
+    Clients }o--o{ Tournaments : "M:N (ClientTournament)"
+    Devices { int Id PK
+      guid PublicId
+      string Name
+      double PricePerHour
+      bool IsAvailable }
+    GamingPcs { int Id PK_FK
+      string Processor
+      string VideoCard
+      int RamGb }
+    GamingConsoles { int Id PK_FK
+      string Model
+      int GamepadCount
+      bool HasVr }
+    Clients { int Id PK
+      guid PublicId
+      string Nickname
+      string Phone
+      double Balance }
+    ClientProfiles { int Id PK
+      int ClientId FK
+      string Email
+      datetime RegisteredAt }
+    Sessions { int Id PK
+      int ClientId FK
+      int DeviceId FK
+      double PricePerHour
+      int Hours
+      bool IsFinished }
+    Tournaments { int Id PK
+      string Title
+      datetime Date
+      double PrizePool }
