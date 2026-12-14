@@ -34,4 +34,21 @@ public class Session : IEntity
         IsFinished = true;
         Finished?.Invoke(this, PricePerHour * Hours);
     }
+
+    // ЛР2: сеанс із випадковими пов'язаними Id
+    public static Session CreateNew() => CreateNew(Guid.NewGuid(), Guid.NewGuid());
+
+    // ЛР2: сеанс для конкретного клієнта та пристрою
+    public static Session CreateNew(Guid clientId, Guid deviceId)
+    {
+        var rnd = Random.Shared;
+        return new Session
+        {
+            ClientId = clientId,
+            DeviceId = deviceId,
+            PricePerHour = rnd.Next(60, 201),
+            Hours = rnd.Next(1, 13),
+            IsFinished = rnd.Next(2) == 0
+        };
+    }
 }

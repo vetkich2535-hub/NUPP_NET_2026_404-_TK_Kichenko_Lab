@@ -1,69 +1,83 @@
+using System.Diagnostics;
 using System.Text;
 using ComputerClub.Common;
+using ComputerClub.Sync;
 
 Console.OutputEncoding = Encoding.UTF8;
 
-var devices = new CrudService<Device>();
-var pc = new GamingPc("Alpha-1", 80, "Ryzen 5 7600", "RTX 4060", 32);
-var vip = new GamingPc("VIP-1", 140, "Core i7-14700", "RTX 4080", 64);
-var ps = new GamingConsole("Lounge-1", 120, "PlayStation 5", 4, true);
+const int DeviceCount = 1200;
+const int ClientCount = 1000;
+const int SessionCount = 1500;
 
-Console.WriteLine("=== 1. Create та ReadAll ===");
-devices.Create(pc);
-devices.Create(vip);
-devices.Create(ps);
-PrintDevices(devices);
+var dataDir = Path.Combine(AppContext.BaseDirectory, "data");
+var devices = new CrudServiceAsync<Device>(Path.Combine(dataDir, "devices.json"));
+var clients = new CrudServiceAsync<Client>(Path.Combine(dataDir, "clients.json"));
+var sessions = new CrudServiceAsync<Session>(Path.Combine(dataDir, "sessions.json"));
 
-Console.WriteLine("\n=== 2. Read ===");
-Console.WriteLine(devices.Read(vip.Id).Describe());
+// ---------- 1. Паралельне створення ----------
+Console.WriteLine("=== 1. Паралельне створення об'єктів (Parallel.ForEachAsync) ===");
+var sw = Stopwatch.StartNew();
 
-Console.WriteLine("\n=== 3. Update ===");
-pc.PricePerHour = 90;
-devices.Update(pc);
-Console.WriteLine(devices.Read(pc.Id).Describe());
+await Parallel.ForEachAsync(Enumerable.Range(0, DeviceCount), async (_, _) =>
+    await devices.CreateAsync(Device.CreateNew()));
 
-Console.WriteLine("\n=== 4. Remove ===");
-devices.Remove(vip);
-PrintDevices(devices);
-try
-{
-    devices.Read(vip.Id);
-}
-catch (KeyNotFoundException ex)
-{
-    Console.WriteLine($"Читання видаленого: {ex.Message}");
-}
+await Parallel.ForEachAsync(Enumerable.Range(0, ClientCount), async (_, _) =>
+    await clients.CreateAsync(Client.CreateNew()));
 
-Console.WriteLine("\n=== 5. Клієнт та сеанс ===");
-var clients = new CrudService<Client>();
-var client = new Client("Shadow", "+380501234567", 500);
-clients.Create(client);
-Console.WriteLine($"Клієнт {client.Nickname}, баланс {client.Balance} грн");
-Console.WriteLine($"Вистачає на 3 год (метод розширення): {(client.CanAfford(ps, 3) ? "так" : "ні")}");
+// сеанси посилаються на реальних клієнтів і пристрої
+var clientIds = clients.Select(c => c.Id).ToArray();
+var deviceIds = devices.Select(d => d.Id).ToArray();
+await Parallel.ForEachAsync(Enumerable.Range(0, SessionCount), async (_, _) =>
+    await sessions.CreateAsync(Session.CreateNew(
+        clientIds[Random.Shared.Next(clientIds.Length)],
+        deviceIds[Random.Shared.Next(deviceIds.Length)])));
 
-var session = new Session(client, ps, 3);
-session.Finished += (s, total) =>
-{
-    client.Balance -= total;
-    ps.IsAvailable = true;
-    Console.WriteLine($"Подія Finished: сплачено {total} грн, залишок {client.Balance} грн");
-};
-ps.IsAvailable = false;
-Console.WriteLine(ps.Describe());
-session.Finish();
-Console.WriteLine(ps.Describe());
-Console.WriteLine($"Клієнтів створено (статичний метод): {Client.GetCount()}");
+sw.Stop();
+Console.WriteLine($"Пристроїв: {devices.Count()}, клієнтів: {clients.Count()}, сеансів: {sessions.Count()}");
+Console.WriteLine($"Час: {sw.ElapsedMilliseconds} мс; Client.GetCount() = {Client.GetCount()}");
 
-Console.WriteLine("\n=== 6. Save / Load ===");
-devices.Save("devices.json");
-Console.WriteLine(File.ReadAllText("devices.json"));
-var loaded = new CrudService<Device>();
-loaded.Load("devices.json");
-Console.WriteLine("Завантажено з файлу:");
-PrintDevices(loaded);
+// ---------- 2. Статистика LINQ ----------
+void Stat(string name, IEnumerable<double> v) =>
+    Console.WriteLine($"{name,-26} min = {v.Min(),9:F2}   max = {v.Max(),9:F2}   avg = {v.Average(),9:F2}");
 
-static void PrintDevices(ICrudService<Device> service)
-{
-    foreach (var device in service.ReadAll())
-        Console.WriteLine($"  {device.Describe()}");
-}
+Console.WriteLine("\n=== 2. Статистика (LINQ Min / Max / Average) ===");
+var pcs = devices.OfType<GamingPc>().ToList();
+var consoles = devices.OfType<GamingConsole>().ToList();
+Console.WriteLine($"ПК: {pcs.Count}, приставок: {consoles.Count}");
+
+Stat("Device.PricePerHour", devices.Select(d => d.PricePerHour));
+Stat("GamingPc.RamGb", pcs.Select(p => (double)p.RamGb));
+Stat("GamingConsole.GamepadCount", consoles.Select(c => (double)c.GamepadCount));
+Stat("Client.Balance", clients.Select(c => c.Balance));
+Stat("Session.Hours", sessions.Select(s => (double)s.Hours));
+Stat("Session.PricePerHour", sessions.Select(s => s.PricePerHour));
+Stat("Session сума (ціна*години)", sessions.Select(s => s.PricePerHour * s.Hours));
+
+// ---------- 3. Пагінація ----------
+Console.WriteLine("\n=== 3. Пагінація пристроїв (сторінка 2, по 5) ===");
+foreach (var d in await devices.ReadAllAsync(2, 5))
+    Console.WriteLine("  " + d.Describe());
+
+// ---------- 4. Read / Update / Remove ----------
+Console.WriteLine("\n=== 4. Read / Update / Remove ===");
+var first = (await devices.ReadAllAsync()).First();
+first.PricePerHour += 10;
+Console.WriteLine($"Update: {await devices.UpdateAsync(first)} -> {first.Describe()}");
+var last = (await devices.ReadAllAsync()).Last();
+Console.WriteLine($"Remove: {await devices.RemoveAsync(last)}, знайдено після видалення: {await devices.ReadAsync(last.Id) != null}");
+
+// ---------- 5. Збереження (5 паралельних SaveAsync) ----------
+Console.WriteLine("\n=== 5. Збереження у файли ===");
+var results = await Task.WhenAll(
+    Enumerable.Range(0, 5).Select(_ => devices.SaveAsync())
+        .Append(clients.SaveAsync())
+        .Append(sessions.SaveAsync()));
+Console.WriteLine($"Результати SaveAsync: {string.Join(", ", results)}");
+Console.WriteLine($"Файли: {dataDir}");
+
+// Перевірка поліморфної десеріалізації: новий сервіс читає той самий файл
+var reloaded = new CrudServiceAsync<Device>(devices.FilePath);
+Console.WriteLine($"Після Load: ПК = {reloaded.OfType<GamingPc>().Count()}, приставок = {reloaded.OfType<GamingConsole>().Count()}");
+
+// ---------- 6. Примітиви синхронізації ----------
+await SyncPrimitivesDemo.RunAllAsync();

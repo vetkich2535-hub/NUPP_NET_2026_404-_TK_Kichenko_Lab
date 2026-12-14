@@ -25,4 +25,8 @@ public abstract class Device : IEntity
     // Метод
     public virtual string Describe() =>
         $"{Name}, {PricePerHour} грн/год, {(IsAvailable ? "доступно" : "зайнято")}";
+
+    // ЛР2: випадковий пристрій (ПК або приставка)
+    public static Device CreateNew() =>
+        Random.Shared.Next(2) == 0 ? GamingPc.CreateNew() : GamingConsole.CreateNew();
 }
